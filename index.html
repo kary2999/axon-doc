@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Axon 5 週開發進度儀表板</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e8ec;
+    --text-dim: #9aa2af;
+    --accent: #4f8cff;
+    --accent-2: #7ee0c0;
+    --warn: #f0a84e;
+    --danger: #e5636b;
+    --done: #3ecf8e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 24px 16px 80px;
+  }
+  header.top {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  header.top h1 {
+    font-size: 1.6rem;
+    margin: 0;
+  }
+  header.top p.sub {
+    color: var(--text-dim);
+    margin: 0;
+    font-size: 0.95rem;
+  }
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+  }
+  .badge b { color: var(--text); font-weight: 600; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 1.05rem;
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .stat .num {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--accent-2);
+  }
+  .stat .label {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-top: 10px;
+  }
+  .progress-bar > div {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--done));
+    transition: width 0.25s ease;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  .rhythm-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+  .rhythm-list li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+  }
+  .rhythm-list li .mins {
+    color: var(--accent-2);
+    font-weight: 700;
+    min-width: 64px;
+  }
+
+  .week {
+    margin-bottom: 20px;
+  }
+  .week-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .week-header h2 {
+    margin: 0;
+  }
+  .week-header .chevron {
+    transition: transform 0.2s ease;
+    color: var(--text-dim);
+  }
+  .week.collapsed .chevron {
+    transform: rotate(-90deg);
+  }
+  .week-progress {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .week-body {
+    margin-top: 14px;
+  }
+  .week.collapsed .week-body {
+    display: none;
+  }
+
+  table.day-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  table.day-table th {
+    text-align: left;
+    color: var(--text-dim);
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.day-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  table.day-table tr:last-child td {
+    border-bottom: none;
+  }
+  table.day-table tr.done td {
+    color: var(--text-dim);
+  }
+  table.day-table tr.done .task-name {
+    text-decoration: line-through;
+  }
+  .day-cell {
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--accent-2);
+  }
+  .task-name {
+    font-weight: 600;
+  }
+  .criteria {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+  }
+  .check-cell {
+    width: 36px;
+    text-align: center;
+  }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--done);
+  }
+  .status-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .status-tag.plan-done { color: var(--done); border-color: var(--done); }
+  .status-tag.plan-progress { color: var(--warn); border-color: var(--warn); }
+  .status-tag.plan-blocked { color: var(--danger); border-color: var(--danger); }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  button.btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  button.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent-2);
+  }
+
+  footer {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    margin-top: 30px;
+  }
+
+  @media (max-width: 640px) {
+    table.day-table thead { display: none; }
+    table.day-table, table.day-table tbody, table.day-table tr, table.day-table td {
+      display: block;
+      width: 100%;
+    }
+    table.day-table tr {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+    }
+    table.day-table td {
+      border-bottom: none;
+      padding: 2px 0;
+    }
+    .check-cell { order: 1; width: auto; }
+    .day-cell { order: 2; }
+    td.task-cell { order: 4; width: 100%; }
+    td.status-cell { order: 3; margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>Axon 開發進度儀表板</h1>
+    <p class="sub">依據 <code>plan.md</code> 產生的靜態檢視頁面，僅供本機瀏覽器追蹤打勾進度，不會回寫或提交 plan.md。</p>
+    <div class="badge-row">
+      <span class="badge">計畫狀態：<b>已建立每日任務安排</b></span>
+      <span class="badge">節奏：<b>每天 2 小時 × 35 天</b></span>
+      <span class="badge">總時數：<b>70 小時</b></span>
+      <span class="badge">目前完成標記（plan.md）：<b>尚無已完成模組</b></span>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>總覽</h2>
+    <div class="overview-grid">
+      <div class="stat"><div class="num">5</div><div class="label">週數</div></div>
+      <div class="stat"><div class="num">35</div><div class="label">開發天數</div></div>
+      <div class="stat"><div class="num">70</div><div class="label">總投入小時</div></div>
+      <div class="stat"><div class="num" id="overallDoneNum">0</div><div class="label">已勾選完成（本機）</div></div>
+    </div>
+    <div class="progress-bar"><div id="overallBar" style="width:0%"></div></div>
+    <div class="progress-label">
+      <span id="overallPct">0% 完成</span>
+      <span id="overallCount">0 / 35 天</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>每日固定節奏（120 分鐘）</h2>
+    <ul class="rhythm-list">
+      <li><span class="mins">10 分鐘</span> 查看上一日阻塞項、確定當日唯一驗收目標</li>
+      <li><span class="mins">90 分鐘</span> 實現或聯調當日任務</li>
+      <li><span class="mins">15 分鐘</span> 運行測試、建置或手動驗收</li>
+      <li><span class="mins">5 分鐘</span> 更新 plan.md 的狀態、結果與阻塞項</li>
+    </ul>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn" id="expandAllBtn">全部展開</button>
+    <button class="btn" id="collapseAllBtn">全部收合</button>
+    <button class="btn" id="resetBtn">清除本機打勾紀錄</button>
+  </div>
+
+  <div id="weeksContainer"></div>
+
+  <footer>
+    本頁面資料嵌入於原始碼中，對照 plan.md 手動維護；打勾狀態僅存於本瀏覽器的 localStorage，不會同步、不會送出任何網路請求。
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "axon-progress-checklist-v1";
+
+  var weeks = [
+    {
+      title: "第 1 週：專案基礎與帳戶入口",
+      days: [
+        { day: 1, task: "初始化倉庫結構、開發環境和本地啟動說明", criteria: "專案可本地啟動，啟動步驟已記錄", status: " " },
+        { day: 2, task: "建立基礎配置載入與非敏感配置範本", criteria: "配置範本不含真實憑證，應用可讀取本地配置", status: " " },
+        { day: 3, task: "建立資料庫遷移與基礎資料模型", criteria: "遷移可重複執行並成功建立基礎表", status: " " },
+        { day: 4, task: "實現註冊與登入最小閉環", criteria: "可完成註冊、登入及失敗路徑驗證", status: " " },
+        { day: 5, task: "接入會話 / JWT 與基礎鑑權", criteria: "未授權請求被拒絕，授權請求可存取受保護介面", status: " " },
+        { day: 6, task: "建立最小前端殼與登入頁面", criteria: "可完成前端登入並展示登入態", status: " " },
+        { day: 7, task: "第 1 週回歸與進度復盤", criteria: "基礎流程通過；記錄問題與下週調整", status: " " }
+      ]
+    },
+    {
+      title: "第 2 週：行情與現貨交易基礎",
+      days: [
+        { day: 8, task: "接入行情資料來源並定義統一行情模型", criteria: "可取得至少一個交易對的最新價格", status: " " },
+        { day: 9, task: "實現行情快取與查詢介面", criteria: "介面穩定回傳行情，異常來源有降級提示", status: " " },
+        { day: 10, task: "實現前端行情列表與詳情頁", criteria: "頁面展示即時或輪詢更新的行情", status: " " },
+        { day: 11, task: "設計餘額、帳單和訂單資料模型", criteria: "資料模型評審完成，金額使用精確十進位", status: " " },
+        { day: 12, task: "實現模擬資產餘額與帳單流水", criteria: "餘額變化均產生可追溯流水", status: " " },
+        { day: 13, task: "實現限價單建立與取消的最小介面", criteria: "建立、取消請求均有驗證和狀態回傳", status: " " },
+        { day: 14, task: "第 2 週回歸與對帳檢查", criteria: "訂單與帳單資料一致；記錄發現的問題", status: " " }
+      ]
+    },
+    {
+      title: "第 3 週：撮合最小閉環與交易介面",
+      days: [
+        { day: 15, task: "實現訂單簿資料結構與價格優先規則", criteria: "單元測試涵蓋價格優先和時間優先", status: " " },
+        { day: 16, task: "實現限價單最小撮合流程", criteria: "買賣訂單可產生成交紀錄", status: " " },
+        { day: 17, task: "實現成交後的訂單狀態和餘額結算", criteria: "成交後訂單、餘額、帳單一致", status: " " },
+        { day: 18, task: "補充取消單、部分成交和餘額不足路徑", criteria: "關鍵異常路徑有測試涵蓋", status: " " },
+        { day: 19, task: "實現交易頁面下單與訂單列表", criteria: "前端可建立、查看和取消訂單", status: " " },
+        { day: 20, task: "實現訂單 / 餘額更新推送或輪詢刷新", criteria: "交易後頁面狀態可及時刷新", status: " " },
+        { day: 21, task: "第 3 週回歸與對帳演練", criteria: "多輪模擬交易後帳目零差異", status: " " }
+      ]
+    },
+    {
+      title: "第 4 週：安全、可觀測性與測試",
+      days: [
+        { day: 22, task: "加入輸入驗證、限流和冪等策略", criteria: "重複請求不重複產生訂單或帳單", status: " " },
+        { day: 23, task: "加入安全稽核日誌與敏感欄位脫敏", criteria: "日誌不包含密碼、Token 或個人敏感資訊", status: " " },
+        { day: 24, task: "加入基礎指標、健康檢查和錯誤監控", criteria: "可查看服務健康、錯誤率和核心延遲", status: " " },
+        { day: 25, task: "為帳戶與訂單模組補充單元測試", criteria: "核心邏輯測試可重複通過", status: " " },
+        { day: 26, task: "為交易最小閉環補充整合測試", criteria: "建立、撮合、結算流程通過", status: " " },
+        { day: 27, task: "處理測試與安全檢查發現的問題", criteria: "阻塞問題已關閉或明確記錄", status: " " },
+        { day: 28, task: "第 4 週回歸與發布準備檢查", criteria: "建置、測試、配置檢查均通過", status: " " }
+      ]
+    },
+    {
+      title: "第 5 週：部署準備與試用閉環",
+      days: [
+        { day: 29, task: "建立可複現的部署說明與環境清單", criteria: "新環境可按文件完成部署", status: " " },
+        { day: 30, task: "配置預發布環境與最小資料初始化", criteria: "預發布環境可存取且不使用生產憑證", status: " " },
+        { day: 31, task: "進行帳戶與交易主流程驗收", criteria: "註冊、登入、下單、成交、取消均通過", status: " " },
+        { day: 32, task: "進行異常路徑與復原演練", criteria: "服務重啟後訂單和帳目狀態可復原", status: " " },
+        { day: 33, task: "修復試用前 P0/P1 問題", criteria: "P0 為零，P1 有明確處置計畫", status: " " },
+        { day: 34, task: "小範圍試用與回饋收集", criteria: "記錄回饋、問題和重現步驟", status: " " },
+        { day: 35, task: "最終回顧與下一階段排程", criteria: "彙總已完成、未完成、風險和下一步", status: " " }
+      ]
+    }
+  ];
+
+  var STATUS_LABEL = {
+    " ": { text: "未開始", cls: "" },
+    "~": { text: "進行中", cls: "plan-progress" },
+    "x": { text: "已完成並驗證", cls: "plan-done" },
+    "!": { text: "阻塞", cls: "plan-blocked" }
+  };
+
+  function loadChecked() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveChecked(map) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    } catch (e) {
+      /* localStorage unavailable, ignore */
+    }
+  }
+
+  var checkedMap = loadChecked();
+  var totalDays = weeks.reduce(function (sum, w) { return sum + w.days.length; }, 0);
+
+  var container = document.getElementById("weeksContainer");
+
+  weeks.forEach(function (week, weekIndex) {
+    var weekEl = document.createElement("div");
+    weekEl.className = "card week";
+    weekEl.dataset.weekIndex = String(weekIndex);
+
+    var header = document.createElement("div");
+    header.className = "week-header";
+    header.innerHTML =
+      '<h2>' + escapeHtml(week.title) + '</h2>' +
+      '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<span class="week-progress" data-role="week-progress"></span>' +
+        '<span class="chevron">▾</span>' +
+      '</div>';
+    weekEl.appendChild(header);
+
+    var body = document.createElement("div");
+    body.className = "week-body";
+
+    var table = document.createElement("table");
+    table.className = "day-table";
+    table.innerHTML =
+      '<thead><tr>' +
+        '<th class="check-cell">完成</th>' +
+        '<th>天數</th>' +
+        '<th>任務 / 驗收標準</th>' +
+        '<th>plan.md 狀態</th>' +
+      '</tr></thead>';
+
+    var tbody = document.createElement("tbody");
+
+    week.days.forEach(function (d) {
+      var key = "day-" + d.day;
+      var tr = document.createElement("tr");
+
+      var checkTd = document.createElement("td");
+      checkTd.className = "check-cell";
+      var checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = !!checkedMap[key];
+      checkbox.setAttribute("aria-label", "Day " + d.day + " 完成");
+      checkbox.addEventListener("change", function () {
+        checkedMap[key] = checkbox.checked;
+        saveChecked(checkedMap);
+        updateRowState(tr, checkbox.checked);
+        updateProgress();
+      });
+      checkTd.appendChild(checkbox);
+      tr.appendChild(checkTd);
+
+      var dayTd = document.createElement("td");
+      dayTd.className = "day-cell";
+      dayTd.textContent = "Day " + d.day;
+      tr.appendChild(dayTd);
+
+      var taskTd = document.createElement("td");
+      taskTd.className = "task-cell";
+      taskTd.innerHTML =
+        '<div class="task-name">' + escapeHtml(d.task) + '</div>' +
+        '<div class="criteria">驗收：' + escapeHtml(d.criteria) + '</div>';
+      tr.appendChild(taskTd);
+
+      var statusTd = document.createElement("td");
+      statusTd.className = "status-cell";
+      var label = STATUS_LABEL[d.status] || STATUS_LABEL[" "];
+      statusTd.innerHTML = '<span class="status-tag ' + label.cls + '">' + label.text + '</span>';
+      tr.appendChild(statusTd);
+
+      updateRowState(tr, checkbox.checked);
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    body.appendChild(table);
+    weekEl.appendChild(body);
+    container.appendChild(weekEl);
+
+    header.addEventListener("click", function () {
+      weekEl.classList.toggle("collapsed");
+    });
+  });
+
+  function updateRowState(tr, isDone) {
+    if (isDone) {
+      tr.classList.add("done");
+    } else {
+      tr.classList.remove("done");
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+
+  function updateProgress() {
+    var overallDone = 0;
+
+    document.querySelectorAll(".week").forEach(function (weekEl) {
+      var checkboxes = weekEl.querySelectorAll('input[type="checkbox"]');
+      var doneInWeek = 0;
+      checkboxes.forEach(function (cb) {
+        if (cb.checked) doneInWeek++;
+      });
+      overallDone += doneInWeek;
+      var label = weekEl.querySelector('[data-role="week-progress"]');
+      var pct = checkboxes.length ? Math.round((doneInWeek / checkboxes.length) * 100) : 0;
+      label.textContent = doneInWeek + " / " + checkboxes.length + "（" + pct + "%）";
+    });
+
+    var overallPct = totalDays ? Math.round((overallDone / totalDays) * 100) : 0;
+    document.getElementById("overallBar").style.width = overallPct + "%";
+    document.getElementById("overallPct").textContent = overallPct + "% 完成";
+    document.getElementById("overallCount").textContent = overallDone + " / " + totalDays + " 天";
+    document.getElementById("overallDoneNum").textContent = String(overallDone);
+  }
+
+  document.getElementById("expandAllBtn").addEventListener("click", function () {
+    document.querySelectorAll(".week").forEach(function (w) { w.classList.remove("collapsed"); });
+  });
+  document.getElementById("collapseAllBtn").addEventListener("click", function () {
+    document.querySelectorAll(".week").forEach(function (w) { w.classList.add("collapsed"); });
+  });
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    if (!confirm("確定要清除本機瀏覽器中所有打勾紀錄嗎？此動作僅影響本機 localStorage，不會影響 plan.md。")) {
+      return;
+    }
+    checkedMap = {};
+    saveChecked(checkedMap);
+    document.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+      cb.checked = false;
+      updateRowState(cb.closest("tr"), false);
+    });
+    updateProgress();
+  });
+
+  updateProgress();
+})();
+</script>
+</body>
+</html>
